@@ -94,7 +94,11 @@ enum class MGShaderStage : mgint
 {
     Vertex = 0,
     Pixel = 1,
-    Count = 2,
+    Hull = 2,
+    Domain = 3,
+    Geometry = 4,
+    Compute = 5,
+    Count = 6,
 };
 
 enum class MGIndexElementSize : mgint

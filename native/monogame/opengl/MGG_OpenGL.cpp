@@ -1,6 +1,7 @@
 #include "api_MGG.h"
 
 #include "mg_common.h"
+#include "mg_shader_stage.h"
 #include "AlphaTestEffect.ogl.mgfxo.h"
 #include "BasicEffect.ogl.mgfxo.h"
 #include "DualTextureEffect.ogl.mgfxo.h"
@@ -118,10 +119,10 @@ struct MGG_GraphicsDevice
     MGIndexElementSize indexElementSize = MGIndexElementSize::SixteenBits;
     std::array<MGG_Buffer*, 16> vertexBuffers = {};
     std::array<mgint, 16> vertexOffsets = {};
-    std::array<std::array<MGG_Texture*, 16>, static_cast<size_t>(MGShaderStage::Count)> textures = {};
-    std::array<std::array<MGG_SamplerState*, 16>, static_cast<size_t>(MGShaderStage::Count)> samplers = {};
-    std::array<std::array<GLenum, 16>, static_cast<size_t>(MGShaderStage::Count)> textureTargets = {};
-    std::array<MGG_Shader*, static_cast<size_t>(MGShaderStage::Count)> shaders = {};
+    std::array<std::array<MGG_Texture*, 16>, static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT)> textures = {};
+    std::array<std::array<MGG_SamplerState*, 16>, static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT)> samplers = {};
+    std::array<std::array<GLenum, 16>, static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT)> textureTargets = {};
+    std::array<MGG_Shader*, static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT)> shaders = {};
     std::array<MGG_Texture*, 4> currentRenderTargets = {};
     std::array<mgint, 4> currentRenderTargetSlices = {};
     MGG_InputLayout* inputLayout = nullptr;
@@ -228,7 +229,7 @@ struct MGG_ShaderProgram
     uint32_t fragmentOutputMask = 0;
     GLint posFixupLocation = -1;
     std::vector<GLint> attributeLocations;
-    std::array<std::vector<GLint>, static_cast<size_t>(MGShaderStage::Count)> constantBufferLocations = {};
+    std::array<std::vector<GLint>, static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT)> constantBufferLocations = {};
 };
 
 struct MGG_OcclusionQuery
@@ -243,7 +244,8 @@ namespace
     constexpr mgint MaxVertexTextureSlots = 16;
     constexpr mgint MaxVertexBufferSlots = 16;
     constexpr mgint OpenGLShaderProfile = 0;
-    constexpr size_t ShaderStageCount = static_cast<size_t>(MGShaderStage::Count);
+    // Graphics stages only; see mg_shader_stage.h.
+    constexpr size_t ShaderStageCount = static_cast<size_t>(MG_GRAPHICS_STAGE_COUNT);
 
 #if defined(__EMSCRIPTEN__)
     bool s_browserWireFrameWarningIssued = false;

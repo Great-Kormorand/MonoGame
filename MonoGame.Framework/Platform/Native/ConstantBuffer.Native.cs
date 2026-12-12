@@ -30,6 +30,8 @@ internal partial class ConstantBuffer
 
     internal unsafe void PlatformApply(GraphicsDevice device, ShaderStage stage, int slot)
     {
+        ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+
         if (Handle == null)
             PlatformInitialize();
 

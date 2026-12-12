@@ -37,10 +37,17 @@ namespace Microsoft.Xna.Framework.Graphics
             // NOTE: We make the assumption here that the caller has
             // locked the d3dContext for us to use.
             SharpDX.Direct3D11.CommonShaderStage shaderStage;
-            if (_stage == ShaderStage.Vertex)
-	            shaderStage = device._d3dContext.VertexShader;
-            else
-	            shaderStage = device._d3dContext.PixelShader;
+            switch (_stage)
+            {
+                case ShaderStage.Vertex:
+                    shaderStage = device._d3dContext.VertexShader;
+                    break;
+                case ShaderStage.Pixel:
+                    shaderStage = device._d3dContext.PixelShader;
+                    break;
+                default:
+                    throw ShaderStageSupport.Unsupported(_stage);
+            }
 
             for (var i = 0; i < _actualSamplers.Length; i++)
             {

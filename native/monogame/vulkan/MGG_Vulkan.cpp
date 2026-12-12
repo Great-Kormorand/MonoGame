@@ -5,6 +5,7 @@
 #include "api_MGG.h"
 
 #include "mg_common.h"
+#include "mg_shader_stage.h"
 
 #include "AlphaTestEffect.vk.mgfxo.h"
 #include "BasicEffect.vk.mgfxo.h"
@@ -298,8 +299,8 @@ struct MGG_GraphicsDevice
 
 	uint64_t currentTextureId = 1;
 	uint64_t currentSamplerId = 1;
-	MGG_Texture* textures[(mgint)MGShaderStage::Count][MAX_TEXTURE_SLOTS] = { 0 };
-	MGG_SamplerState* samplers[(mgint)MGShaderStage::Count][MAX_TEXTURE_SLOTS] = { 0 };
+	MGG_Texture* textures[MG_GRAPHICS_STAGE_COUNT][MAX_TEXTURE_SLOTS] = { 0 };
+	MGG_SamplerState* samplers[MG_GRAPHICS_STAGE_COUNT][MAX_TEXTURE_SLOTS] = { 0 };
 	uint32_t textureSamplerDirty = 0;
 	MGG_Texture* nullTexture[3];
 
@@ -307,7 +308,7 @@ struct MGG_GraphicsDevice
 	float blendFactor[4] = { 0 };
 
 	uint32_t currentShaderId = 0;
-	MGG_Shader* shaders[(mgint)MGShaderStage::Count] = { 0 };
+	MGG_Shader* shaders[MG_GRAPHICS_STAGE_COUNT] = { 0 };
 	bool shaderDirty = false;
 	std::map<uint64_t, MGVK_Program*> shader_programs;
 	std::vector<MGG_Shader*> all_shaders;
@@ -327,7 +328,7 @@ struct MGG_GraphicsDevice
 	bool pipelineStateDirty = false;
 	MGVK_PipelineState pipelineState;
 
-	MGG_Buffer* uniforms[2] = { nullptr, nullptr };
+	MGG_Buffer* uniforms[MG_GRAPHICS_STAGE_COUNT] = { nullptr, nullptr };
 	uint32_t uniformsDirty = 0;
 
 	VkDescriptorSet descriptorSets[2] = { 0 };
@@ -2856,6 +2857,7 @@ void MGG_GraphicsDevice_SetConstantBuffer(MGG_GraphicsDevice* device, MGShaderSt
 {
 	assert(device != nullptr);
 	assert(buffer != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 
 	// TODO: slot ??
 
@@ -2876,6 +2878,7 @@ void MGG_GraphicsDevice_SetConstantBuffer(MGG_GraphicsDevice* device, MGShaderSt
 void MGG_GraphicsDevice_SetTexture(MGG_GraphicsDevice* device, MGShaderStage stage, mgint slot, MGG_Texture* texture)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(slot >= 0);
 	assert(slot < MAX_TEXTURE_SLOTS);
 
@@ -2886,6 +2889,7 @@ void MGG_GraphicsDevice_SetTexture(MGG_GraphicsDevice* device, MGShaderStage sta
 void MGG_GraphicsDevice_SetSamplerState(MGG_GraphicsDevice* device, MGShaderStage stage, mgint slot, MGG_SamplerState* state)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(slot >= 0);
 	assert(slot < MAX_TEXTURE_SLOTS);
 
@@ -2919,6 +2923,7 @@ void MGG_GraphicsDevice_SetShader(MGG_GraphicsDevice* device, MGShaderStage stag
 	assert(device != nullptr);
 	assert(shader != nullptr);
 	assert(shader->stage == stage);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 
 	device->shaders[(mgint)stage] = shader;
 	device->shaderDirty = true;
@@ -5106,7 +5111,7 @@ void MGG_Buffer_SetData(MGG_GraphicsDevice* device, MGG_Buffer*& buffer, mgint o
 		switch (buffer->type)
 		{
 		case MGBufferType::Constant:
-			for (int i=0; i < (int)MGShaderStage::Count; i++)
+			for (int i=0; i < MG_GRAPHICS_STAGE_COUNT; i++)
 			{
 				if (device->uniforms[i] == last)
 				{
@@ -5386,7 +5391,7 @@ void MGG_Texture_Destroy(MGG_GraphicsDevice* device, MGG_Texture* texture)
 		vkDeviceWaitIdle(device->device);
 
 		// Unbind it from any texture slots so they don't keep a dangling pointer to it.
-		for (int stage = 0; stage < static_cast<mgint>(MGShaderStage::Count); stage++)
+		for (int stage = 0; stage < MG_GRAPHICS_STAGE_COUNT; stage++)
 		{
 			for (int slot = 0; slot < MAX_TEXTURE_SLOTS; slot++)
 			{
@@ -5674,6 +5679,7 @@ void MGG_InputLayout_Destroy(MGG_GraphicsDevice* device, MGG_InputLayout* layout
 MGG_Shader* MGG_Shader_Create(MGG_GraphicsDevice* device, MGShaderStage stage, mgbyte* bytecode, mgint sizeInBytes)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(bytecode != nullptr);
 	assert(sizeInBytes > 0);
 

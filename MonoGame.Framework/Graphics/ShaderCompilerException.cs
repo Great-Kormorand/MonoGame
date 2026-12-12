@@ -44,12 +44,20 @@ public sealed class ShaderCompilerException : Exception
     {
         switch (stage)
         {
-            case ShaderStage.Pixel:
-                return $"Failed to compile pixel shader {entrypoint}. See {sourceFile}.";
-
-            default:
             case ShaderStage.Vertex:
                 return $"Failed to compile vertex shader {entrypoint}. See {sourceFile}.";
+            case ShaderStage.Pixel:
+                return $"Failed to compile pixel shader {entrypoint}. See {sourceFile}.";
+            case ShaderStage.Hull:
+                return $"Failed to compile hull shader {entrypoint}. See {sourceFile}.";
+            case ShaderStage.Domain:
+                return $"Failed to compile domain shader {entrypoint}. See {sourceFile}.";
+            case ShaderStage.Geometry:
+                return $"Failed to compile geometry shader {entrypoint}. See {sourceFile}.";
+            case ShaderStage.Compute:
+                return $"Failed to compile compute shader {entrypoint}. See {sourceFile}.";
+            default:
+                return $"Failed to compile {stage} shader {entrypoint}. See {sourceFile}.";
         }
     }
 

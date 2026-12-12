@@ -22,6 +22,8 @@ partial class Shader
 
     private unsafe void PlatformConstruct(ShaderStage stage, byte[] shaderBytecode)
     {
+        ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+
         fixed (byte* bytecode = shaderBytecode)
             Handle = MGG.Shader_Create(GraphicsDevice.Handle, stage, bytecode, shaderBytecode.Length);
     }

@@ -5,6 +5,7 @@
 #include "api_MGG.h"
 
 #include "mg_common.h"
+#include "mg_shader_stage.h"
 
 #if defined(MG_XBOXONE)
 #include "AlphaTestEffect.xb.mgfxo.h"
@@ -185,14 +186,14 @@ struct MGG_GraphicsDevice
 	CommandContext* context = nullptr;
 	PipelineStateManager* pipelineManager = nullptr;
 
-	MGG_Shader* currentShader[2] = { nullptr, nullptr };
+	MGG_Shader* currentShader[MG_GRAPHICS_STAGE_COUNT] = { nullptr, nullptr };
 
 	Texture* depthTexture = nullptr;
 
 	MGG_InputLayout* layout = nullptr;
 
 	// TODO: This is bad... need to support multiple constant buffers!
-	MGG_Buffer* uniforms[2] = { nullptr, nullptr };
+	MGG_Buffer* uniforms[MG_GRAPHICS_STAGE_COUNT] = { nullptr, nullptr };
 	uint32_t uniformsDirty = 0xFFFFFFFF;
 
 	uint64_t vertexBuffersDirty = 0xFFFFFFFF;
@@ -205,12 +206,12 @@ struct MGG_GraphicsDevice
 	MGIndexElementSize indexBufferSize = MGIndexElementSize::SixteenBits;
 	bool indexBufferDirty = false;
 
-	MGG_Texture* textures[2][MAX_TEXTURE_SLOTS];
+	MGG_Texture* textures[MG_GRAPHICS_STAGE_COUNT][MAX_TEXTURE_SLOTS];
 	bool texturesDirty = false;
 
 	std::map<uint32_t, D3D12_GPU_DESCRIPTOR_HANDLE> samplerSetHandles;
 	std::map<uint32_t, MGG_SamplerState*> samplerStates;
-	MGG_SamplerState* samplers[2][MAX_TEXTURE_SLOTS];
+	MGG_SamplerState* samplers[MG_GRAPHICS_STAGE_COUNT][MAX_TEXTURE_SLOTS];
 	bool samplersDirty = false;
 
 	CD3DX12_VIEWPORT viewport;
@@ -1004,6 +1005,7 @@ void MGG_GraphicsDevice_SetConstantBuffer(MGG_GraphicsDevice* device, MGShaderSt
 {
 	assert(device != nullptr);
 	assert(buffer != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 
 	// TODO: slot ??
 
@@ -1024,6 +1026,7 @@ void MGG_GraphicsDevice_SetConstantBuffer(MGG_GraphicsDevice* device, MGShaderSt
 void MGG_GraphicsDevice_SetTexture(MGG_GraphicsDevice* device, MGShaderStage stage, mgint slot, MGG_Texture* texture)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(slot >= 0);
 	assert(slot < MAX_TEXTURE_SLOTS);
 
@@ -1034,6 +1037,7 @@ void MGG_GraphicsDevice_SetTexture(MGG_GraphicsDevice* device, MGShaderStage sta
 void MGG_GraphicsDevice_SetSamplerState(MGG_GraphicsDevice* device, MGShaderStage stage, mgint slot, MGG_SamplerState* state)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(slot >= 0);
 	assert(slot < MAX_TEXTURE_SLOTS);
 
@@ -1070,7 +1074,7 @@ void MGG_GraphicsDevice_SetShader(MGG_GraphicsDevice* device, MGShaderStage stag
 	assert(device != nullptr);
 	assert(shader != nullptr);
 	assert(shader->stage == stage);
-
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 
 	if (stage == MGShaderStage::Vertex)
 	{
@@ -1195,7 +1199,7 @@ void MGDX_ApplyState(MGG_GraphicsDevice* device)
 	{
 		auto& ringBuffer = device->ringBuffer[device->context->m_backBufferIndex];
 
-		for (int i = 0; i < 2; i++)
+		for (int i = 0; i < MG_GRAPHICS_STAGE_COUNT; i++)
 		{
 			auto buffer = device->uniforms[i];
 			if (!buffer)
@@ -1215,7 +1219,7 @@ void MGDX_ApplyState(MGG_GraphicsDevice* device)
 
 	if (device->texturesDirty)
 	{
-		for (int s = 0; s < 2; s++)
+		for (int s = 0; s < MG_GRAPHICS_STAGE_COUNT; s++)
 		{
 			mgint maxSlot = device->currentShader[s]->maxTextureSlot;
 
@@ -1242,7 +1246,7 @@ void MGDX_ApplyState(MGG_GraphicsDevice* device)
 
 	if (device->samplersDirty)
 	{
-		for (int s = 0; s < 2; s++)
+		for (int s = 0; s < MG_GRAPHICS_STAGE_COUNT; s++)
 		{
 			mgint maxSlot = device->currentShader[s]->maxSamplerSlot;
 			if (maxSlot == -1)
@@ -2325,6 +2329,7 @@ void MGG_InputLayout_Destroy(MGG_GraphicsDevice* device, MGG_InputLayout* layout
 MGG_Shader* MGG_Shader_Create(MGG_GraphicsDevice* device, MGShaderStage stage, mgbyte* bytecode, mgint sizeInBytes)
 {
 	assert(device != nullptr);
+	MG_REQUIRE_GRAPHICS_STAGE(stage);
 	assert(bytecode != nullptr);
 	assert(sizeInBytes > 0);
 

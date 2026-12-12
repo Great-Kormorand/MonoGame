@@ -1205,10 +1205,17 @@ namespace Microsoft.Xna.Framework.Graphics
 
         internal void SetConstantBuffer(ShaderStage stage, int slot, ConstantBuffer buffer)
         {
-            if (stage == ShaderStage.Vertex)
-                _vertexConstantBuffers[slot] = buffer;
-            else
-                _pixelConstantBuffers[slot] = buffer;
+            switch (stage)
+            {
+                case ShaderStage.Vertex:
+                    _vertexConstantBuffers[slot] = buffer;
+                    break;
+                case ShaderStage.Pixel:
+                    _pixelConstantBuffers[slot] = buffer;
+                    break;
+                default:
+                    throw ShaderStageSupport.Unsupported(stage);
+            }
         }
 
         /// <summary>

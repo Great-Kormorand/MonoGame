@@ -59,10 +59,17 @@ namespace Microsoft.Xna.Framework.Graphics
 
             HashKey = MonoGame.Framework.Utilities.Hash.ComputeHash(Bytecode);
             
-            if (stage == ShaderStage.Vertex)
-                CreateVertexShader();
-            else
-                CreatePixelShader();
+            switch (stage)
+            {
+                case ShaderStage.Vertex:
+                    CreateVertexShader();
+                    break;
+                case ShaderStage.Pixel:
+                    CreatePixelShader();
+                    break;
+                default:
+                    throw ShaderStageSupport.Unsupported(stage);
+            }
         }
 
         private void PlatformGraphicsDeviceResetting()

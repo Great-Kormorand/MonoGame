@@ -18,6 +18,9 @@ namespace Microsoft.Xna.Framework.Graphics
 
         internal TextureCollection(GraphicsDevice graphicsDevice, int maxTextures, ShaderStage stage)
         {
+            // The per-stage code below and in the platform files handles Vertex and Pixel only.
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+
             _graphicsDevice = graphicsDevice;
             _textures = new Texture[maxTextures];
             _stage = stage;

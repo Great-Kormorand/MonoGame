@@ -44,10 +44,17 @@ namespace Microsoft.Xna.Framework.Graphics
             }
             
             // Set the buffer to the right stage.
-            if (stage == ShaderStage.Vertex)
-                d3dContext.VertexShader.SetConstantBuffer(slot, _cbuffer);
-            else
-                d3dContext.PixelShader.SetConstantBuffer(slot, _cbuffer);
+            switch (stage)
+            {
+                case ShaderStage.Vertex:
+                    d3dContext.VertexShader.SetConstantBuffer(slot, _cbuffer);
+                    break;
+                case ShaderStage.Pixel:
+                    d3dContext.PixelShader.SetConstantBuffer(slot, _cbuffer);
+                    break;
+                default:
+                    throw ShaderStageSupport.Unsupported(stage);
+            }
         }
 
         protected override void Dispose(bool disposing)

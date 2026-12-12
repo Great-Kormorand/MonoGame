@@ -76,7 +76,19 @@ namespace Microsoft.Xna.Framework.Graphics
                 return _shaderHandle;
             
             //
-            _shaderHandle = GL.CreateShader(Stage == ShaderStage.Vertex ? ShaderType.VertexShader : ShaderType.FragmentShader);
+            ShaderType shaderType;
+            switch (Stage)
+            {
+                case ShaderStage.Vertex:
+                    shaderType = ShaderType.VertexShader;
+                    break;
+                case ShaderStage.Pixel:
+                    shaderType = ShaderType.FragmentShader;
+                    break;
+                default:
+                    throw ShaderStageSupport.Unsupported(Stage);
+            }
+            _shaderHandle = GL.CreateShader(shaderType);
             GraphicsExtensions.CheckGLError();
             GL.ShaderSource(_shaderHandle, _glslCode);
             GraphicsExtensions.CheckGLError();
