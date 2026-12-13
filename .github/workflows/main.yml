@@ -116,6 +116,13 @@ jobs:
           distribution: 'microsoft'
           java-version: '17'
 
+      # setup-vulkan-sdk unzips the SDK with Git Bash's unzip on a cache miss, and the
+      # windows-2022 image no longer ships it. Upstream only passes because its cache hits.
+      - name: Install unzip for the Vulkan SDK action
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
+
       - name: Install Vulkan SDK
         uses: humbletim/setup-vulkan-sdk@v1.2.1
         if: runner.os != 'macos'
