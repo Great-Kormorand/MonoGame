@@ -25,12 +25,14 @@ inline bool MG_IsGraphicsStage(MGShaderStage stage)
 // bind reaches an entry point that indexes per-stage state with it. The managed
 // side throws before calling in with such a stage, so reaching this is a bug;
 // an assert alone would compile out of release builds and leave an
-// out-of-bounds write.
+// out-of-bounds write. On Windows the trap is __debugbreak, which a debugger
+// can step past, so abort() makes sure execution never continues.
 #define MG_REQUIRE_GRAPHICS_STAGE(stage) \
     do { \
         if (!MG_IsGraphicsStage(stage)) \
         { \
             MG_ERROR_PRINT("Unsupported shader stage for the graphics pipeline."); \
             MG_GENERATE_TRAP(); \
+            abort(); \
         } \
     } while (0)

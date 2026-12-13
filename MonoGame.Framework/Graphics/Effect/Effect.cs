@@ -391,11 +391,11 @@ namespace Microsoft.Xna.Framework.Graphics
 
                 // Get the vertex shader.
                 var shaderIndex = reader.ReadInt32();
-                passShaders[(int)ShaderStage.Vertex] = shaderIndex < 0 ? null : shaders[shaderIndex];
+                passShaders[(int)ShaderStage.Vertex] = PassShader(shaders, shaderIndex, ShaderStage.Vertex, name);
 
                 // Get the pixel shader.
                 shaderIndex = reader.ReadInt32();
-                passShaders[(int)ShaderStage.Pixel] = shaderIndex < 0 ? null : shaders[shaderIndex];
+                passShaders[(int)ShaderStage.Pixel] = PassShader(shaders, shaderIndex, ShaderStage.Pixel, name);
 
 				BlendState blend = null;
 				DepthStencilState depth = null;
@@ -477,14 +477,25 @@ namespace Microsoft.Xna.Framework.Graphics
                 if (passShaders[stageId] != null)
                     throw new InvalidDataException($"Pass '{passName}' lists shader stage {(ShaderStage)stageId} twice.");
 
-                if (shaderIndex < 0 || shaderIndex >= shaders.Length || shaders[shaderIndex].Stage != (ShaderStage)stageId)
+                if (shaderIndex < 0)
                     throw new InvalidDataException($"Pass '{passName}' has an invalid {(ShaderStage)stageId} shader index {shaderIndex}.");
 
                 // No backend can load a shader for these stages yet, so in practice the
                 // effect already failed when it read the shader. EffectPass.Apply would
                 // refuse it anyway, through GraphicsDevice.SetShader.
-                passShaders[stageId] = shaders[shaderIndex];
+                passShaders[stageId] = PassShader(shaders, shaderIndex, (ShaderStage)stageId, passName);
             }
+        }
+
+        // The shader a pass uses for one stage: null for a negative index, otherwise the
+        // effect's shader at that index, which must have been compiled for that stage.
+        private static Shader PassShader(Shader[] shaders, int shaderIndex, ShaderStage stage, string passName)
+        {
+            if (shaderIndex < 0)
+                return null;
+            if (shaderIndex >= shaders.Length || shaders[shaderIndex].Stage != stage)
+                throw new InvalidDataException($"Pass '{passName}' has an invalid {stage} shader index {shaderIndex}.");
+            return shaders[shaderIndex];
         }
 
 		private static EffectParameterCollection ReadParameters(BinaryReader reader)

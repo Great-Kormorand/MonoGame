@@ -26,8 +26,9 @@ namespace MonoGame.Tests.Graphics
         [Test]
         public void StockEffectLoads()
         {
-            // Built-in effects are v11 where they're checked in (DirectX 11, OpenGL) and
-            // v100 where the native build compiles them (Vulkan, DirectX 12).
+            // Until Phase 1 regenerates them, built-in effects are v10 where they're checked
+            // in (DirectX 11, OpenGL), v11 in the GL4 build's generated headers, and v100
+            // where the native build last compiled them (Vulkan, DirectX 12).
             var version = EffectResource.BasicEffect.Bytecode[VersionOffset];
             Assert.That(version, Is.EqualTo(10).Or.EqualTo(11).Or.EqualTo(100));
             Assert.DoesNotThrow(() => new Effect(gd, EffectResource.BasicEffect.Bytecode).Dispose());
