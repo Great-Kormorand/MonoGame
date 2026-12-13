@@ -21,6 +21,35 @@ namespace MonoGame.Effect
         public string psModel;
         public string psFunction;
 
+        public string hsModel;
+        public string hsFunction;
+
+        public string dsModel;
+        public string dsFunction;
+
+        public string gsModel;
+        public string gsFunction;
+
+        public string csModel;
+        public string csFunction;
+
+        /// <summary>
+        /// True if the pass declares a shader for any stage.
+        /// </summary>
+        public bool HasAnyShader =>
+            !string.IsNullOrEmpty(vsFunction) ||
+            !string.IsNullOrEmpty(psFunction) ||
+            HasExtraStageShader;
+
+        /// <summary>
+        /// True if the pass declares a hull, domain, geometry or compute shader.
+        /// </summary>
+        public bool HasExtraStageShader =>
+            !string.IsNullOrEmpty(hsFunction) ||
+            !string.IsNullOrEmpty(dsFunction) ||
+            !string.IsNullOrEmpty(gsFunction) ||
+            !string.IsNullOrEmpty(csFunction);
+
         public BlendState blendState;
         public RasterizerState rasterizerState;
         public DepthStencilState depthStencilState;

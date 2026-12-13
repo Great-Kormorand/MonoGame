@@ -431,6 +431,18 @@ namespace MonoGame.Effect.TPGParser
                 case TokenType.PixelShader_Pass_Expression:
                     Value = EvalPixelShader_Pass_Expression(tree, paramlist);
                     break;
+                case TokenType.HullShader_Pass_Expression:
+                    Value = EvalHullShader_Pass_Expression(tree, paramlist);
+                    break;
+                case TokenType.DomainShader_Pass_Expression:
+                    Value = EvalDomainShader_Pass_Expression(tree, paramlist);
+                    break;
+                case TokenType.GeometryShader_Pass_Expression:
+                    Value = EvalGeometryShader_Pass_Expression(tree, paramlist);
+                    break;
+                case TokenType.ComputeShader_Pass_Expression:
+                    Value = EvalComputeShader_Pass_Expression(tree, paramlist);
+                    break;
                 case TokenType.AddressMode_Clamp:
                     Value = EvalAddressMode_Clamp(tree, paramlist);
                     break;
@@ -947,8 +959,8 @@ namespace MonoGame.Effect.TPGParser
            foreach (var node in Nodes)
               node.Eval(tree, pass);
         
-           // We need to have a pixel or vertex shader to keep this pass.
-           if (!string.IsNullOrEmpty(pass.psFunction) || !string.IsNullOrEmpty(pass.vsFunction))
+           // We need at least one shader stage to keep this pass.
+           if (pass.HasAnyShader)
            {
               var technique = paramlist[0] as TechniqueInfo;
               technique.Passes.Add(pass);
@@ -970,6 +982,38 @@ namespace MonoGame.Effect.TPGParser
             var pass = paramlist[0] as PassInfo;
            pass.psModel = this.GetValue(tree, TokenType.ShaderModel, 0) as string;
            pass.psFunction = this.GetValue(tree, TokenType.Identifier, 0) as string;
+           return null;
+        }
+
+        protected virtual object EvalHullShader_Pass_Expression(ParseTree tree, params object[] paramlist)
+        {
+            var pass = paramlist[0] as PassInfo;
+           pass.hsModel = this.GetValue(tree, TokenType.ShaderModel, 0) as string;
+           pass.hsFunction = this.GetValue(tree, TokenType.Identifier, 0) as string;
+           return null;
+        }
+
+        protected virtual object EvalDomainShader_Pass_Expression(ParseTree tree, params object[] paramlist)
+        {
+            var pass = paramlist[0] as PassInfo;
+           pass.dsModel = this.GetValue(tree, TokenType.ShaderModel, 0) as string;
+           pass.dsFunction = this.GetValue(tree, TokenType.Identifier, 0) as string;
+           return null;
+        }
+
+        protected virtual object EvalGeometryShader_Pass_Expression(ParseTree tree, params object[] paramlist)
+        {
+            var pass = paramlist[0] as PassInfo;
+           pass.gsModel = this.GetValue(tree, TokenType.ShaderModel, 0) as string;
+           pass.gsFunction = this.GetValue(tree, TokenType.Identifier, 0) as string;
+           return null;
+        }
+
+        protected virtual object EvalComputeShader_Pass_Expression(ParseTree tree, params object[] paramlist)
+        {
+            var pass = paramlist[0] as PassInfo;
+           pass.csModel = this.GetValue(tree, TokenType.ShaderModel, 0) as string;
+           pass.csFunction = this.GetValue(tree, TokenType.Identifier, 0) as string;
            return null;
         }
 

@@ -88,6 +88,22 @@ namespace MonoGame.Effect.TPGParser
             Patterns.Add(TokenType.PixelShader, regex);
             Tokens.Add(TokenType.PixelShader);
 
+            regex = new Regex(@"HullShader", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            Patterns.Add(TokenType.HullShader, regex);
+            Tokens.Add(TokenType.HullShader);
+
+            regex = new Regex(@"DomainShader", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            Patterns.Add(TokenType.DomainShader, regex);
+            Tokens.Add(TokenType.DomainShader);
+
+            regex = new Regex(@"GeometryShader", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            Patterns.Add(TokenType.GeometryShader, regex);
+            Tokens.Add(TokenType.GeometryShader);
+
+            regex = new Regex(@"ComputeShader", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            Patterns.Add(TokenType.ComputeShader, regex);
+            Tokens.Add(TokenType.ComputeShader);
+
             regex = new Regex(@"register", RegexOptions.Compiled | RegexOptions.IgnoreCase);
             Patterns.Add(TokenType.Register, regex);
             Tokens.Add(TokenType.Register);
@@ -897,7 +913,20 @@ namespace MonoGame.Effect.TPGParser
             InvDestColor= 222,
             SrcAlphaSat= 223,
             BlendFactor= 224,
-            InvBlendFactor= 225
+            InvBlendFactor= 225,
+
+            // Appended by hand, not by TinyPG, so existing values keep their numbers.
+            //Non terminal tokens:
+            HullShader_Pass_Expression= 226,
+            DomainShader_Pass_Expression= 227,
+            GeometryShader_Pass_Expression= 228,
+            ComputeShader_Pass_Expression= 229,
+
+            //Terminal tokens:
+            HullShader= 230,
+            DomainShader= 231,
+            GeometryShader= 232,
+            ComputeShader= 233
     }
 
     class Token

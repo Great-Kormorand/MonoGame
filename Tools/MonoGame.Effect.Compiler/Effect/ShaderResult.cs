@@ -32,6 +32,30 @@ namespace MonoGame.Effect
             return FromString(effectSource, path, options, output);
         }
 
+        /// <summary>
+        /// The grammar accepts hull, domain, geometry and compute shaders in a pass,
+        /// but the compiler cannot build them yet: fail instead of dropping them.
+        /// </summary>
+        static void ThrowIfExtraStages(TechniqueInfo technique, PassInfo pass)
+        {
+            if (!pass.HasExtraStageShader)
+                return;
+
+            void Check(string stage, string function)
+            {
+                if (string.IsNullOrEmpty(function))
+                    return;
+                throw new Exception(
+                    $"Pass '{pass.name}' of technique '{technique.name}' declares the {stage} shader '{function}', " +
+                    $"but the effect compiler does not support {stage} shaders yet.");
+            }
+
+            Check("hull", pass.hsFunction);
+            Check("domain", pass.dsFunction);
+            Check("geometry", pass.gsFunction);
+            Check("compute", pass.csFunction);
+        }
+
         static public ShaderResult FromString(string effectSource, string filePath, Options options, IEffectCompilerOutput output)
         {
             var macros = new Dictionary<string, string>();
@@ -85,6 +109,10 @@ namespace MonoGame.Effect
 
             // Evaluate the results of the parse tree.
             var shaderInfo = (ShaderInfo)tree.Eval();
+
+            foreach (var technique in shaderInfo.Techniques)
+                foreach (var pass in technique.Passes)
+                    ThrowIfExtraStages(technique, pass);
 
             // Remove the samplers and techniques so that the shader compiler
             // gets a clean file without any FX file syntax in it.
