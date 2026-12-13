@@ -105,8 +105,22 @@ namespace Microsoft.Xna.Framework.Graphics
         {
             GraphicsDevice = device;
 
-            var isVertexShader = reader.ReadBoolean();
-            Stage = isVertexShader ? ShaderStage.Vertex : ShaderStage.Pixel;
+            var forkLayout = Effect.HasForkLayout(version);
+
+            if (forkLayout)
+            {
+                // A ShaderStage value. Note the old flag below is not the same byte:
+                // it stores 1 for vertex, which is ShaderStage.Pixel.
+                var stageId = reader.ReadByte();
+                if (stageId >= (byte)ShaderStage.Count)
+                    throw new InvalidDataException($"Invalid shader stage {stageId} in MGFX effect.");
+                Stage = (ShaderStage)stageId;
+            }
+            else
+            {
+                var isVertexShader = reader.ReadBoolean();
+                Stage = isVertexShader ? ShaderStage.Vertex : ShaderStage.Pixel;
+            }
 
             if (version > 10)
             {
@@ -124,7 +138,7 @@ namespace Microsoft.Xna.Framework.Graphics
             var shaderLength = reader.ReadInt32();
             var shaderBytecode = reader.ReadBytes(shaderLength);
 
-            var samplerCount = (int)reader.ReadByte();
+            var samplerCount = ReadCountOrIndex(reader, forkLayout);
             Samplers = new SamplerInfo[samplerCount];
             for (var s = 0; s < samplerCount; s++)
             {
@@ -150,15 +164,15 @@ namespace Microsoft.Xna.Framework.Graphics
 				}
 
                 Samplers[s].name = reader.ReadString();
-                Samplers[s].parameter = reader.ReadByte();
+                Samplers[s].parameter = ReadCountOrIndex(reader, forkLayout);
             }
 
-            var cbufferCount = (int)reader.ReadByte();
+            var cbufferCount = ReadCountOrIndex(reader, forkLayout);
             CBuffers = new int[cbufferCount];
             for (var c = 0; c < cbufferCount; c++)
-                CBuffers[c] = reader.ReadByte();
+                CBuffers[c] = ReadCountOrIndex(reader, forkLayout);
 
-            var attributeCount = (int)reader.ReadByte();
+            var attributeCount = ReadCountOrIndex(reader, forkLayout);
             Attributes = new VertexAttribute[attributeCount];
             for (var a = 0; a < attributeCount; a++)
             {
@@ -169,6 +183,13 @@ namespace Microsoft.Xna.Framework.Graphics
             }
 
             PlatformConstruct(Stage, shaderBytecode);
+        }
+
+        // Counts and indices in a shader record are bytes before the fork layout,
+        // which caps them at 255, and UInt16 from it on.
+        private static int ReadCountOrIndex(BinaryReader reader, bool forkLayout)
+        {
+            return forkLayout ? reader.ReadUInt16() : reader.ReadByte();
         }
 
         internal protected override void GraphicsDeviceResetting()

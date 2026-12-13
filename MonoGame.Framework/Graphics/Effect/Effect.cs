@@ -29,13 +29,38 @@ namespace Microsoft.Xna.Framework.Graphics
             /// We should avoid supporting old versions for very long if at all 
             /// as users should be rebuilding content when packaging their game.
             /// </remarks>
-            public const int MGFXVersion = 11;
+            /// <remarks>
+            /// This fork numbers its format revisions from 100 so they can't collide with
+            /// upstream's, which continue 12, 13 and so on. Versions 12 to 99 are upstream
+            /// layouts this reader has never seen, and are rejected as newer rather than
+            /// misparsed. Keep this equal to the compiler's <c>EffectObject.Version</c>
+            /// (MonoGame.Tools.Tests checks it).
+            /// </remarks>
+            public const int MGFXVersion = 100;
+
+            /// <summary>
+            /// The first fork revision. From this version on, shader records store their
+            /// stage as a <see cref="ShaderStage"/> byte instead of a vertex-shader flag,
+            /// their counts and indices as 16 bits, and each pass ends with a list of
+            /// stages beyond vertex and pixel.
+            /// </summary>
+            public const int MGFXFirstForkVersion = 100;
 
             /// <summary>
             /// This is the minimum version of MGFX file we can support
             /// for cases when the changes are backwards compatible.
             /// </summary>
             public const int MGFXMinVersion = 10;
+
+            /// <summary>
+            /// The versions this reader can parse: upstream's 10 and 11, and the fork
+            /// revisions up to <see cref="MGFXVersion"/>.
+            /// </summary>
+            public static bool IsSupported(int version)
+            {
+                return version == 10 || version == 11 ||
+                       (version >= MGFXFirstForkVersion && version <= MGFXVersion);
+            }
 
             public int Signature;
             public int Version;
@@ -174,7 +199,7 @@ namespace Microsoft.Xna.Framework.Graphics
                 throw new Exception("This does not appear to be a MonoGame MGFX file!");
             if (header.Version < MGFXHeader.MGFXMinVersion)
                 throw new Exception("This MGFX effect is for an older release of MonoGame and needs to be rebuilt.");
-            if (header.Version > MGFXHeader.MGFXVersion)
+            if (!MGFXHeader.IsSupported(header.Version))
                 throw new Exception("This MGFX effect seems to be for a newer release of MonoGame.");
 
             if (header.Profile != Shader.Profile)
@@ -322,7 +347,7 @@ namespace Microsoft.Xna.Framework.Graphics
             {
                 var name = reader.ReadString();
                 var annotations = ReadAnnotations(reader);
-                var passes = ReadPasses(reader, this, _shaders);
+                var passes = ReadPasses(reader, this, _shaders, header.Version);
 
                 techniques[t] = new EffectTechnique(this, name, passes, annotations);
             }
@@ -345,7 +370,15 @@ namespace Microsoft.Xna.Framework.Graphics
             return new EffectAnnotationCollection(annotations);
         }
 
-        private static EffectPassCollection ReadPasses(BinaryReader reader, Effect effect, Shader[] shaders)
+        /// <summary>
+        /// Whether an MGFX file of this version uses the fork's record layout.
+        /// </summary>
+        internal static bool HasForkLayout(int version)
+        {
+            return version >= MGFXHeader.MGFXFirstForkVersion;
+        }
+
+        private static EffectPassCollection ReadPasses(BinaryReader reader, Effect effect, Shader[] shaders, int version)
         {
             var passes = new EffectPass[reader.ReadInt32()];
 
@@ -418,11 +451,44 @@ namespace Microsoft.Xna.Framework.Graphics
 					};
 				}
 
+                if (HasForkLayout(version))
+                    ReadExtraPassStages(reader, shaders, name);
+
                 passes[i] = new EffectPass(effect, name, vertexShader, pixelShader, blend, depth, raster, annotations);
 			}
 
             return new EffectPassCollection(passes);
 		}
+
+        // The stages after vertex and pixel, which old files have no room for:
+        // a count byte, then a stage byte and an Int32 shader index for each.
+        private static void ReadExtraPassStages(BinaryReader reader, Shader[] shaders, string passName)
+        {
+            var count = reader.ReadByte();
+            var seen = 0;
+            for (var e = 0; e < count; e++)
+            {
+                var stageId = reader.ReadByte();
+                var shaderIndex = reader.ReadInt32();
+
+                if (stageId <= (byte)ShaderStage.Pixel || stageId >= (byte)ShaderStage.Count)
+                    throw new InvalidDataException($"Pass '{passName}' lists invalid extra shader stage {stageId}.");
+                if ((seen & (1 << stageId)) != 0)
+                    throw new InvalidDataException($"Pass '{passName}' lists shader stage {(ShaderStage)stageId} twice.");
+                seen |= 1 << stageId;
+
+                if (shaderIndex < 0 || shaderIndex >= shaders.Length || shaders[shaderIndex].Stage != (ShaderStage)stageId)
+                    throw new InvalidDataException($"Pass '{passName}' has an invalid {(ShaderStage)stageId} shader index {shaderIndex}.");
+            }
+
+            // EffectPass has no slots for these stages yet. In practice a shader for one
+            // of them already failed to load, but don't let a pass drop one silently.
+            for (var stage = ShaderStage.Hull; stage < ShaderStage.Count; stage++)
+            {
+                if ((seen & (1 << (int)stage)) != 0)
+                    throw ShaderStageSupport.Unsupported(stage);
+            }
+        }
 
 		private static EffectParameterCollection ReadParameters(BinaryReader reader)
 		{

@@ -6,7 +6,9 @@ namespace MonoGame.Effect
     {
         public void Write(BinaryWriter writer, Options options)
         {
-            writer.Write(IsVertexShader);
+            // The stage as a ShaderStage value. Before version 100 this byte was a
+            // vertex-shader flag (1 = vertex), so its meaning depends on the version.
+            writer.Write((byte)Stage);
 
             writer.Write(SourceFile ?? "<unknown>");
             writer.Write(Entrypoint ?? "<unknown>");
@@ -14,7 +16,7 @@ namespace MonoGame.Effect
             writer.Write(ShaderCode.Length);
             writer.Write(ShaderCode);
 
-            writer.Write((byte)_samplers.Length);
+            writer.Write(checked((ushort)_samplers.Length));
             foreach (var sampler in _samplers)
             {
                 writer.Write((byte)sampler.type);
@@ -41,14 +43,14 @@ namespace MonoGame.Effect
 
                 writer.Write(sampler.samplerName);
 
-                writer.Write((byte)sampler.parameter);
+                writer.Write(checked((ushort)sampler.parameter));
             }
 
-            writer.Write((byte)_cbuffers.Length);
+            writer.Write(checked((ushort)_cbuffers.Length));
             foreach (var cb in _cbuffers)
-                writer.Write((byte)cb);
+                writer.Write(checked((ushort)cb));
 
-            writer.Write((byte)_attributes.Length);
+            writer.Write(checked((ushort)_attributes.Length));
             foreach (var attrib in _attributes)
             {
                 writer.Write(attrib.name);

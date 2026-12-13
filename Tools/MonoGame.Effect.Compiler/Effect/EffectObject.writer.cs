@@ -13,7 +13,10 @@ namespace MonoGame.Effect
 	{
 
         private const string Header = "MGFX";
-        internal const int Version = 11;
+        // Fork format revision 1. Upstream owns 12 to 99, so the fork starts at 100.
+        // Must equal Effect.MGFXHeader.MGFXVersion in the runtime (MonoGame.Tools.Tests
+        // checks it). See ShaderData.Write and the pass record below for the layout.
+        internal const int Version = 100;
         
         static int ComputeHash(Stream stream)
         {
@@ -158,6 +161,10 @@ namespace MonoGame.Effect
                         }
                         else
                             memWriter.Write(false);
+
+                        // Stages after vertex and pixel: a count, then a stage byte and an
+                        // Int32 shader index for each. The FX grammar can't declare any yet.
+                        memWriter.Write((byte)0);
                     }
                 }
 

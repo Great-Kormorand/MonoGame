@@ -115,6 +115,7 @@ namespace MonoGame.Tests.ContentPipeline
             BuildEffect(effectFile, TargetPlatform.DesktopGL);
             BuildEffect(effectFile, TargetPlatform.WebGL2);
             BuildEffect(effectFile, TargetPlatform.DesktopVK);
+            BuildEffect(effectFile, TargetPlatform.WindowsDX12);
         }
 
         private void BuildEffect(string effectFile, TargetPlatform targetPlatform, string defines = null)

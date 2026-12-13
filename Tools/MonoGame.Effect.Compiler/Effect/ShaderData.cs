@@ -13,6 +13,8 @@ namespace MonoGame.Effect
 
 		public bool IsVertexShader { get; private set; }
 
+		public ShaderStage Stage => IsVertexShader ? ShaderStage.Vertex : ShaderStage.Pixel;
+
         public string? SourceFile { get; set; }
 
         public string? Entrypoint { get; set; }
