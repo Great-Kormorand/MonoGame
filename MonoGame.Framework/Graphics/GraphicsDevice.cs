@@ -96,22 +96,22 @@ namespace Microsoft.Xna.Framework.Graphics
         /// in the vertex shader using the texldl statement.
         /// The vertex engine contains four texture sampler stages.
         /// </summary>
-        public TextureCollection VertexTextures { get; private set; }
+        public TextureCollection VertexTextures => _textures[(int)ShaderStage.Vertex];
 
         /// <summary>
         /// Returns the collection of vertex sampler states.
         /// </summary>
-        public SamplerStateCollection VertexSamplerStates { get; private set; }
+        public SamplerStateCollection VertexSamplerStates => _samplerStates[(int)ShaderStage.Vertex];
 
         /// <summary>
         /// Returns the collection of textures that have been assigned to the texture stages of the device.
         /// </summary>
-        public TextureCollection Textures { get; private set; }
+        public TextureCollection Textures => _textures[(int)ShaderStage.Pixel];
 
         /// <summary>
         /// Retrieves a collection of <see cref="SamplerState"/> objects for the current <see cref="GraphicsDevice"/>.
         /// </summary>
-        public SamplerStateCollection SamplerStates { get; private set; }
+        public SamplerStateCollection SamplerStates => _samplerStates[(int)ShaderStage.Pixel];
 
         /// <summary>
         /// Get or set the color a <see cref="RenderTarget2D"/> is cleared to when it is set.
@@ -121,28 +121,27 @@ namespace Microsoft.Xna.Framework.Graphics
 			set { _discardColor = value; }
 		}
 
-        /// <summary>
-        /// The active vertex shader.
-        /// </summary>
-        private Shader _vertexShader;
-        private bool _vertexShaderDirty;
-        private bool VertexShaderDirty
-        {
-            get { return _vertexShaderDirty; }
-        }
+        // Per-stage state, indexed by ShaderStage. Only the graphics stages
+        // (ShaderStageSupport.GraphicsStageCount) are populated; the entries for
+        // the other stages stay null until a backend supports them.
 
         /// <summary>
-        /// The active pixel shader.
+        /// The active shader for each stage.
         /// </summary>
-        private Shader _pixelShader;
-        private bool _pixelShaderDirty;
-        private bool PixelShaderDirty
-        {
-            get { return _pixelShaderDirty; }
-        }
+        private readonly Shader[] _shaders = new Shader[(int)ShaderStage.Count];
+        private readonly bool[] _shaderDirty = new bool[(int)ShaderStage.Count];
 
-        private readonly ConstantBufferCollection _vertexConstantBuffers = new ConstantBufferCollection(ShaderStage.Vertex, 16);
-        private readonly ConstantBufferCollection _pixelConstantBuffers = new ConstantBufferCollection(ShaderStage.Pixel, 16);
+        private readonly ConstantBufferCollection[] _constantBuffers = CreateConstantBuffers();
+        private readonly TextureCollection[] _textures = new TextureCollection[(int)ShaderStage.Count];
+        private readonly SamplerStateCollection[] _samplerStates = new SamplerStateCollection[(int)ShaderStage.Count];
+
+        private static ConstantBufferCollection[] CreateConstantBuffers()
+        {
+            var buffers = new ConstantBufferCollection[(int)ShaderStage.Count];
+            for (var stage = 0; stage < ShaderStageSupport.GraphicsStageCount; stage++)
+                buffers[stage] = new ConstantBufferCollection((ShaderStage)stage, 16);
+            return buffers;
+        }
 
         /// <summary>
         /// The cache of effects from unique byte streams.
@@ -348,11 +347,13 @@ namespace Microsoft.Xna.Framework.Graphics
 
             PlatformSetup();
 
-            VertexTextures = new TextureCollection(this, MaxVertexTextureSlots, ShaderStage.Vertex);
-            VertexSamplerStates = new SamplerStateCollection(this, MaxVertexTextureSlots, ShaderStage.Vertex);
-
-            Textures = new TextureCollection(this, MaxTextureSlots, ShaderStage.Pixel);
-            SamplerStates = new SamplerStateCollection(this, MaxTextureSlots, ShaderStage.Pixel);
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+            {
+                var stage = (ShaderStage)i;
+                var slots = stage == ShaderStage.Vertex ? MaxVertexTextureSlots : MaxTextureSlots;
+                _textures[i] = new TextureCollection(this, slots, stage);
+                _samplerStates[i] = new SamplerStateCollection(this, slots, stage);
+            }
 
             _blendStateAdditive = BlendState.Additive.Clone();
             _blendStateAlphaBlend = BlendState.AlphaBlend.Clone();
@@ -423,21 +424,21 @@ namespace Microsoft.Xna.Framework.Graphics
 
             // Clear the texture and sampler collections forcing
             // the state to be reapplied.
-            VertexTextures.Clear();
-            VertexSamplerStates.Clear();
-            Textures.Clear();
-            SamplerStates.Clear();
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+            {
+                _textures[i].Clear();
+                _samplerStates[i].Clear();
+            }
 
             // Clear constant buffers
-            _vertexConstantBuffers.Clear();
-            _pixelConstantBuffers.Clear();
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+                _constantBuffers[i].Clear();
 
             // Force set the buffers and shaders on next ApplyState() call
             _vertexBuffers = new VertexBufferBindings(_maxVertexBufferSlots);
             _vertexBuffersDirty = true;
             _indexBufferDirty = true;
-            _vertexShaderDirty = true;
-            _pixelShaderDirty = true;
+            MarkShadersDirty();
 
             // Set the default scissor rect.
             _scissorRectangleDirty = true;
@@ -1175,47 +1176,58 @@ namespace Microsoft.Xna.Framework.Graphics
 
         internal Shader VertexShader
         {
-            get { return _vertexShader; }
-
-            set
-            {
-                if (_vertexShader == value)
-                    return;
-
-                _vertexShader = value;
-                _vertexConstantBuffers.Clear();
-                _vertexShaderDirty = true;
-            }
+            get { return _shaders[(int)ShaderStage.Vertex]; }
+            set { SetShader(ShaderStage.Vertex, value); }
         }
 
         internal Shader PixelShader
         {
-            get { return _pixelShader; }
+            get { return _shaders[(int)ShaderStage.Pixel]; }
+            set { SetShader(ShaderStage.Pixel, value); }
+        }
 
-            set
-            {
-                if (_pixelShader == value)
-                    return;
+        internal Shader GetShader(ShaderStage stage)
+        {
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+            return _shaders[(int)stage];
+        }
 
-                _pixelShader = value;
-                _pixelConstantBuffers.Clear();
-                _pixelShaderDirty = true;
-            }
+        internal void SetShader(ShaderStage stage, Shader shader)
+        {
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+            if (shader != null && shader.Stage != stage)
+                throw new ArgumentException($"A {shader.Stage} shader cannot be set as the {stage} shader.", nameof(shader));
+
+            if (_shaders[(int)stage] == shader)
+                return;
+
+            _shaders[(int)stage] = shader;
+            _constantBuffers[(int)stage].Clear();
+            _shaderDirty[(int)stage] = true;
+        }
+
+        private void MarkShadersDirty()
+        {
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+                _shaderDirty[i] = true;
+        }
+
+        internal TextureCollection GetTextures(ShaderStage stage)
+        {
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+            return _textures[(int)stage];
+        }
+
+        internal SamplerStateCollection GetSamplerStates(ShaderStage stage)
+        {
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+            return _samplerStates[(int)stage];
         }
 
         internal void SetConstantBuffer(ShaderStage stage, int slot, ConstantBuffer buffer)
         {
-            switch (stage)
-            {
-                case ShaderStage.Vertex:
-                    _vertexConstantBuffers[slot] = buffer;
-                    break;
-                case ShaderStage.Pixel:
-                    _pixelConstantBuffers[slot] = buffer;
-                    break;
-                default:
-                    throw ShaderStageSupport.Unsupported(stage);
-            }
+            ShaderStageSupport.ThrowIfNotGraphicsStage(stage);
+            _constantBuffers[(int)stage][slot] = buffer;
         }
 
         /// <summary>
@@ -1248,7 +1260,7 @@ namespace Microsoft.Xna.Framework.Graphics
         /// <param name="primitiveCount">The number of primitives to render from the index buffer.</param>
         public void DrawIndexedPrimitives(PrimitiveType primitiveType, int baseVertex, int startIndex, int primitiveCount)
         {
-            if (_vertexShader == null)
+            if (VertexShader == null)
                 throw new InvalidOperationException("Vertex shader must be set before calling DrawIndexedPrimitives.");
 
             if (_vertexBuffers.Count == 0)
@@ -1335,7 +1347,7 @@ namespace Microsoft.Xna.Framework.Graphics
         /// <param name="primitiveCount">The number of primitives to draw.</param>
         public void DrawPrimitives(PrimitiveType primitiveType, int vertexStart, int primitiveCount)
         {
-            if (_vertexShader == null)
+            if (VertexShader == null)
                 throw new InvalidOperationException("Vertex shader must be set before calling DrawPrimitives.");
 
             if (_vertexBuffers.Count == 0)
@@ -1559,7 +1571,7 @@ namespace Microsoft.Xna.Framework.Graphics
         /// <remarks>Draw geometry with data from multiple bound vertex streams at different frequencies.</remarks>
         public void DrawInstancedPrimitives(PrimitiveType primitiveType, int baseVertex, int startIndex, int primitiveCount, int baseInstance, int instanceCount)
         {
-            if (_vertexShader == null)
+            if (VertexShader == null)
                 throw new InvalidOperationException("Vertex shader must be set before calling DrawInstancedPrimitives.");
 
             if (_vertexBuffers.Count == 0)

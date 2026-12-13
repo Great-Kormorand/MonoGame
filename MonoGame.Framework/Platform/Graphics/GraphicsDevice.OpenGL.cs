@@ -145,13 +145,13 @@ namespace Microsoft.Xna.Framework.Graphics
         {
             get
             {
-                if (_vertexShader == null && _pixelShader == null)
+                if (VertexShader == null && PixelShader == null)
                     throw new InvalidOperationException("There is no shader bound!");
-                if (_vertexShader == null)
-                    return _pixelShader.HashKey;
-                if (_pixelShader == null)
-                    return _vertexShader.HashKey;
-                return _vertexShader.HashKey ^ _pixelShader.HashKey;
+                if (VertexShader == null)
+                    return PixelShader.HashKey;
+                if (PixelShader == null)
+                    return VertexShader.HashKey;
+                return VertexShader.HashKey ^ PixelShader.HashKey;
             }
         }
 
@@ -641,7 +641,7 @@ namespace Microsoft.Xna.Framework.Graphics
                 
             // In OpenGL we have to re-apply the special "posFixup"
             // vertex shader uniform if the viewport changes.
-            _vertexShaderDirty = true;
+            _shaderDirty[(int)ShaderStage.Vertex] = true;
 
         }
 
@@ -1140,16 +1140,16 @@ namespace Microsoft.Xna.Framework.Graphics
                 _indexBufferDirty = false;
             }
 
-            if (_vertexShader == null)
+            if (VertexShader == null)
                 throw new InvalidOperationException("A vertex shader must be set!");
-            if (_pixelShader == null)
+            if (PixelShader == null)
                 throw new InvalidOperationException("A pixel shader must be set!");
 
-            if (_vertexShaderDirty || _pixelShaderDirty)
+            if (_shaderDirty[(int)ShaderStage.Vertex] || _shaderDirty[(int)ShaderStage.Pixel])
             {
                 ActivateShaderProgram();
 
-                if (_vertexShaderDirty)
+                if (_shaderDirty[(int)ShaderStage.Vertex])
                 {
                     unchecked
                     {
@@ -1157,7 +1157,7 @@ namespace Microsoft.Xna.Framework.Graphics
                     }
                 }
 
-                if (_pixelShaderDirty)
+                if (_shaderDirty[(int)ShaderStage.Pixel])
                 {
                     unchecked
                     {
@@ -1165,11 +1165,11 @@ namespace Microsoft.Xna.Framework.Graphics
                     }
                 }
 
-                _vertexShaderDirty = _pixelShaderDirty = false;
+                _shaderDirty[(int)ShaderStage.Vertex] = _shaderDirty[(int)ShaderStage.Pixel] = false;
             }
 
-            _vertexConstantBuffers.SetConstantBuffers(this, _shaderProgram);
-            _pixelConstantBuffers.SetConstantBuffers(this, _shaderProgram);
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+                _constantBuffers[i].SetConstantBuffers(this, _shaderProgram);
 
             Textures.SetTextures(this);
             SamplerStates.PlatformSetSamplers(this);
@@ -1187,7 +1187,7 @@ namespace Microsoft.Xna.Framework.Graphics
 			var indexElementCount = GetElementCountArray(primitiveType, primitiveCount);
 			var target = PrimitiveTypeGL(primitiveType);
 
-            ApplyAttribs(_vertexShader, baseVertex);
+            ApplyAttribs(VertexShader, baseVertex);
 
             GL.DrawElements(target,
                                      indexElementCount,
@@ -1215,7 +1215,7 @@ namespace Microsoft.Xna.Framework.Graphics
             {
                 // Setup the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
-                vertexDeclaration.Apply(_vertexShader, vbHandle.AddrOfPinnedObject(), ShaderProgramHash);
+                vertexDeclaration.Apply(VertexShader, vbHandle.AddrOfPinnedObject(), ShaderProgramHash);
 
                 //Draw
                 GL.DrawArrays(PrimitiveTypeGL(primitiveType),
@@ -1234,7 +1234,7 @@ namespace Microsoft.Xna.Framework.Graphics
         {
             ApplyState(true);   
 
-            ApplyAttribs(_vertexShader, 0);
+            ApplyAttribs(VertexShader, 0);
 
             if (vertexStart < 0)
                 vertexStart = 0;
@@ -1267,7 +1267,7 @@ namespace Microsoft.Xna.Framework.Graphics
 
                 // Setup the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
-                vertexDeclaration.Apply(_vertexShader, vertexAddr, ShaderProgramHash);
+                vertexDeclaration.Apply(VertexShader, vertexAddr, ShaderProgramHash);
 
                 //Draw
                 GL.DrawElements(
@@ -1307,7 +1307,7 @@ namespace Microsoft.Xna.Framework.Graphics
 
                 // Setup the vertex declaration to point at the VB data.
                 vertexDeclaration.GraphicsDevice = this;
-                vertexDeclaration.Apply(_vertexShader, vertexAddr, ShaderProgramHash);
+                vertexDeclaration.Apply(VertexShader, vertexAddr, ShaderProgramHash);
 
                 //Draw
                 GL.DrawElements(
@@ -1339,7 +1339,7 @@ namespace Microsoft.Xna.Framework.Graphics
             var indexElementCount = GetElementCountArray(primitiveType, primitiveCount);
             var target = PrimitiveTypeGL(primitiveType);
 
-            ApplyAttribs(_vertexShader, baseVertex);
+            ApplyAttribs(VertexShader, baseVertex);
 
             if (baseInstance > 0)
             {

@@ -821,30 +821,30 @@ namespace Microsoft.Xna.Framework.Graphics
                 }
             }
 
-            if (_vertexShader == null)
+            if (VertexShader == null)
                 throw new InvalidOperationException("A vertex shader must be set!");
-            if (_pixelShader == null)
+            if (PixelShader == null)
                 throw new InvalidOperationException("A pixel shader must be set!");
 
-            if (_vertexShaderDirty)
+            if (_shaderDirty[(int)ShaderStage.Vertex])
             {
-                _d3dContext.VertexShader.Set(_vertexShader.VertexShader);
+                _d3dContext.VertexShader.Set(VertexShader.VertexShader);
 
                 unchecked
                 {
                     _graphicsMetrics._vertexShaderCount++;
                 }
             }
-            if (_vertexShaderDirty || _vertexBuffersDirty)
+            if (_shaderDirty[(int)ShaderStage.Vertex] || _vertexBuffersDirty)
             {
-                _d3dContext.InputAssembler.InputLayout = _vertexShader.InputLayouts.GetOrCreate(_vertexBuffers);
-                _vertexShaderDirty = _vertexBuffersDirty = false;
+                _d3dContext.InputAssembler.InputLayout = VertexShader.InputLayouts.GetOrCreate(_vertexBuffers);
+                _shaderDirty[(int)ShaderStage.Vertex] = _vertexBuffersDirty = false;
             }
 
-            if (_pixelShaderDirty)
+            if (_shaderDirty[(int)ShaderStage.Pixel])
             {
-                _d3dContext.PixelShader.Set(_pixelShader.PixelShader);
-                _pixelShaderDirty = false;
+                _d3dContext.PixelShader.Set(PixelShader.PixelShader);
+                _shaderDirty[(int)ShaderStage.Pixel] = false;
 
                 unchecked
                 {
@@ -852,13 +852,14 @@ namespace Microsoft.Xna.Framework.Graphics
                 }
             }
 
-            _vertexConstantBuffers.SetConstantBuffers(this);
-            _pixelConstantBuffers.SetConstantBuffers(this);
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+                _constantBuffers[i].SetConstantBuffers(this);
 
-            VertexTextures.SetTextures(this);
-            VertexSamplerStates.PlatformSetSamplers(this);
-            Textures.SetTextures(this);
-            SamplerStates.PlatformSetSamplers(this);
+            for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+            {
+                _textures[i].SetTextures(this);
+                _samplerStates[i].PlatformSetSamplers(this);
+            }
         }
 
         private int SetUserVertexBuffer<T>(T[] vertexData, int vertexOffset, int vertexCount, VertexDeclaration vertexDecl)

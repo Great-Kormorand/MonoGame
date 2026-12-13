@@ -223,16 +223,17 @@ public partial class GraphicsDevice
         _scissorRectangleDirty = true;
         _blendFactorDirty = true;
         _blendStateDirty = true;
-        _pixelShaderDirty = true;
-        _vertexShaderDirty = true;
+        _shaderDirty[(int)ShaderStage.Pixel] = true;
+        _shaderDirty[(int)ShaderStage.Vertex] = true;
         _depthStencilStateDirty = true;
         _indexBufferDirty = true;
         _rasterizerStateDirty = true;
         _vertexBuffersDirty = true;
-        Textures.Dirty();
-        SamplerStates.Dirty();
-        VertexTextures.Dirty();
-        VertexSamplerStates.Dirty();
+        for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+        {
+            _textures[i].Dirty();
+            _samplerStates[i].Dirty();
+        }
 
         MGG.GraphicsDevice_SetViewport(
             Handle,
@@ -396,25 +397,25 @@ public partial class GraphicsDevice
         if (!applyShaders)
             return;
 
-        if (_vertexShader == null)
+        if (VertexShader == null)
             throw new InvalidOperationException("A vertex shader must be set!");
-        if (_pixelShader == null)
+        if (PixelShader == null)
             throw new InvalidOperationException("A pixel shader must be set!");
 
         bool layoutChanged = false;
 
         // Change the vertex shader first as it can cause changes
         // to other states that the shader depends on.
-        if (_vertexShaderDirty)
+        if (_shaderDirty[(int)ShaderStage.Vertex])
         {
-            MGG.GraphicsDevice_SetShader(Handle, ShaderStage.Vertex, _vertexShader.Handle);
+            MGG.GraphicsDevice_SetShader(Handle, ShaderStage.Vertex, VertexShader.Handle);
             _vertexBuffersDirty = true;
             unchecked { _graphicsMetrics._vertexShaderCount++; }
         }
 
-        if (_pixelShaderDirty)
+        if (_shaderDirty[(int)ShaderStage.Pixel])
         {
-            MGG.GraphicsDevice_SetShader(Handle, ShaderStage.Pixel, _pixelShader.Handle);
+            MGG.GraphicsDevice_SetShader(Handle, ShaderStage.Pixel, PixelShader.Handle);
             unchecked { _graphicsMetrics._pixelShaderCount++; }
         }
 
@@ -426,7 +427,7 @@ public partial class GraphicsDevice
 
         if (layoutChanged || _vertexBuffersDirty)
         {
-            var layout = _vertexShader.GetOrCreateLayout(_vertexBuffers);
+            var layout = VertexShader.GetOrCreateLayout(_vertexBuffers);
             MGG.GraphicsDevice_SetInputLayout(Handle, layout);
         }
 
@@ -440,19 +441,19 @@ public partial class GraphicsDevice
                 MGG.GraphicsDevice_SetVertexBuffer(Handle, slot, buffer.Handle, vertexBufferBinding.VertexOffset);
             }
         }
-        _vertexConstantBuffers.SetConstantBuffers(this);
-        _pixelConstantBuffers.SetConstantBuffers(this);
+        for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+            _constantBuffers[i].SetConstantBuffers(this);
 
-        VertexTextures.SetTextures(this);
-        VertexSamplerStates.PlatformSetSamplers(this);
-
-        Textures.SetTextures(this);
-        SamplerStates.PlatformSetSamplers(this);
+        for (var i = 0; i < ShaderStageSupport.GraphicsStageCount; i++)
+        {
+            _textures[i].SetTextures(this);
+            _samplerStates[i].PlatformSetSamplers(this);
+        }
 
         _indexBufferDirty = false;
         _vertexBuffersDirty = false;
-        _vertexShaderDirty = false;
-        _pixelShaderDirty = false;
+        _shaderDirty[(int)ShaderStage.Vertex] = false;
+        _shaderDirty[(int)ShaderStage.Pixel] = false;
     }
 
     private int SetUserVertexBuffer<T>(T[] vertexData, int vertexOffset, int vertexCount, VertexDeclaration vertexDecl)

@@ -10,8 +10,8 @@ namespace Microsoft.Xna.Framework.Graphics
     {
         private readonly Effect _effect;
 
-		private readonly Shader _pixelShader;
-        private readonly Shader _vertexShader;
+        // The pass's shader for each stage, indexed by ShaderStage; null where the pass has none.
+        private readonly Shader[] _shaders;
 
         private readonly BlendState _blendState;
         private readonly DepthStencilState _depthStencilState;
@@ -29,8 +29,7 @@ namespace Microsoft.Xna.Framework.Graphics
 
         internal EffectPass(    Effect effect, 
                                 string name,
-                                Shader vertexShader, 
-                                Shader pixelShader, 
+                                Shader[] shaders,
                                 BlendState blendState, 
                                 DepthStencilState depthStencilState, 
                                 RasterizerState rasterizerState,
@@ -38,13 +37,13 @@ namespace Microsoft.Xna.Framework.Graphics
         {
             Debug.Assert(effect != null, "Got a null effect!");
             Debug.Assert(annotations != null, "Got a null annotation collection!");
+            Debug.Assert(shaders != null && shaders.Length == (int)ShaderStage.Count, "Expected one shader slot per stage!");
 
             _effect = effect;
 
             Name = name;
 
-            _vertexShader = vertexShader;
-            _pixelShader = pixelShader;
+            _shaders = shaders;
 
             _blendState = blendState;
             _depthStencilState = depthStencilState;
@@ -66,8 +65,7 @@ namespace Microsoft.Xna.Framework.Graphics
             _depthStencilState = cloneSource._depthStencilState;
             _rasterizerState = cloneSource._rasterizerState;
             Annotations = cloneSource.Annotations;
-            _vertexShader = cloneSource._vertexShader;
-            _pixelShader = cloneSource._pixelShader;
+            _shaders = cloneSource._shaders;
         }
 
         /// <summary>
@@ -87,35 +85,26 @@ namespace Microsoft.Xna.Framework.Graphics
 
             var device = _effect.GraphicsDevice;
 
-            if (_vertexShader != null)
+            // Vertex first, then pixel, then any later stage. A stage the device
+            // does not support throws before anything is set for it.
+            for (var s = 0; s < _shaders.Length; s++)
             {
-                device.VertexShader = _vertexShader;
+                var shader = _shaders[s];
+                if (shader == null)
+                    continue;
 
-				// Update the texture parameters.
-                SetShaderSamplers(_vertexShader, device.VertexTextures, device.VertexSamplerStates);
-
-                // Update the constant buffers.
-                for (var c = 0; c < _vertexShader.CBuffers.Length; c++)
-                {
-                    var cb = _effect.ConstantBuffers[_vertexShader.CBuffers[c]];
-                    cb.Update(_effect.Parameters);
-                    device.SetConstantBuffer(ShaderStage.Vertex, c, cb);
-                }
-            }
-
-            if (_pixelShader != null)
-            {
-                device.PixelShader = _pixelShader;
+                var stage = (ShaderStage)s;
+                device.SetShader(stage, shader);
 
                 // Update the texture parameters.
-                SetShaderSamplers(_pixelShader, device.Textures, device.SamplerStates);
-                
+                SetShaderSamplers(shader, device.GetTextures(stage), device.GetSamplerStates(stage));
+
                 // Update the constant buffers.
-                for (var c = 0; c < _pixelShader.CBuffers.Length; c++)
+                for (var c = 0; c < shader.CBuffers.Length; c++)
                 {
-                    var cb = _effect.ConstantBuffers[_pixelShader.CBuffers[c]];
+                    var cb = _effect.ConstantBuffers[shader.CBuffers[c]];
                     cb.Update(_effect.Parameters);
-                    device.SetConstantBuffer(ShaderStage.Pixel, c, cb);
+                    device.SetConstantBuffer(stage, c, cb);
                 }
             }
 

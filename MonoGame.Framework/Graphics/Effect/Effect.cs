@@ -387,13 +387,15 @@ namespace Microsoft.Xna.Framework.Graphics
                 var name = reader.ReadString();
                 var annotations = ReadAnnotations(reader);
 
+                var passShaders = new Shader[(int)ShaderStage.Count];
+
                 // Get the vertex shader.
                 var shaderIndex = reader.ReadInt32();
-                Shader vertexShader = shaderIndex < 0 ? null : shaders[shaderIndex];
+                passShaders[(int)ShaderStage.Vertex] = shaderIndex < 0 ? null : shaders[shaderIndex];
 
                 // Get the pixel shader.
                 shaderIndex = reader.ReadInt32();
-                Shader pixelShader = shaderIndex < 0 ? null : shaders[shaderIndex];
+                passShaders[(int)ShaderStage.Pixel] = shaderIndex < 0 ? null : shaders[shaderIndex];
 
 				BlendState blend = null;
 				DepthStencilState depth = null;
@@ -452,9 +454,9 @@ namespace Microsoft.Xna.Framework.Graphics
 				}
 
                 if (HasForkLayout(version))
-                    ReadExtraPassStages(reader, shaders, name);
+                    ReadExtraPassStages(reader, shaders, name, passShaders);
 
-                passes[i] = new EffectPass(effect, name, vertexShader, pixelShader, blend, depth, raster, annotations);
+                passes[i] = new EffectPass(effect, name, passShaders, blend, depth, raster, annotations);
 			}
 
             return new EffectPassCollection(passes);
@@ -462,10 +464,9 @@ namespace Microsoft.Xna.Framework.Graphics
 
         // The stages after vertex and pixel, which old files have no room for:
         // a count byte, then a stage byte and an Int32 shader index for each.
-        private static void ReadExtraPassStages(BinaryReader reader, Shader[] shaders, string passName)
+        private static void ReadExtraPassStages(BinaryReader reader, Shader[] shaders, string passName, Shader[] passShaders)
         {
             var count = reader.ReadByte();
-            var seen = 0;
             for (var e = 0; e < count; e++)
             {
                 var stageId = reader.ReadByte();
@@ -473,20 +474,16 @@ namespace Microsoft.Xna.Framework.Graphics
 
                 if (stageId <= (byte)ShaderStage.Pixel || stageId >= (byte)ShaderStage.Count)
                     throw new InvalidDataException($"Pass '{passName}' lists invalid extra shader stage {stageId}.");
-                if ((seen & (1 << stageId)) != 0)
+                if (passShaders[stageId] != null)
                     throw new InvalidDataException($"Pass '{passName}' lists shader stage {(ShaderStage)stageId} twice.");
-                seen |= 1 << stageId;
 
                 if (shaderIndex < 0 || shaderIndex >= shaders.Length || shaders[shaderIndex].Stage != (ShaderStage)stageId)
                     throw new InvalidDataException($"Pass '{passName}' has an invalid {(ShaderStage)stageId} shader index {shaderIndex}.");
-            }
 
-            // EffectPass has no slots for these stages yet. In practice a shader for one
-            // of them already failed to load, but don't let a pass drop one silently.
-            for (var stage = ShaderStage.Hull; stage < ShaderStage.Count; stage++)
-            {
-                if ((seen & (1 << (int)stage)) != 0)
-                    throw ShaderStageSupport.Unsupported(stage);
+                // No backend can load a shader for these stages yet, so in practice the
+                // effect already failed when it read the shader. EffectPass.Apply would
+                // refuse it anyway, through GraphicsDevice.SetShader.
+                passShaders[stageId] = shaders[shaderIndex];
             }
         }
 

@@ -45,6 +45,13 @@ namespace Microsoft.Xna.Framework.Graphics
     internal static class ShaderStageSupport
     {
         /// <summary>
+        /// The number of stages every backend supports: <see cref="ShaderStage.Vertex"/> and
+        /// <see cref="ShaderStage.Pixel"/>, the first two values. Matches the native
+        /// <c>MG_GRAPHICS_STAGE_COUNT</c>.
+        /// </summary>
+        internal const int GraphicsStageCount = 2;
+
+        /// <summary>
         /// The exception for a stage that the code path it reached cannot handle.
         /// Every stage dispatch must route Vertex and Pixel explicitly and throw
         /// this for anything else, so a new stage can't fall through to Pixel.
