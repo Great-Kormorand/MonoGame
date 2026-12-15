@@ -3,6 +3,7 @@
 // file 'LICENSE.txt', which is part of this source code package.
 
 using System;
+using System.IO;
 using Microsoft.Xna.Framework.Graphics;
 using NUnit.Framework;
 
@@ -23,15 +24,51 @@ namespace MonoGame.Tests.Graphics
             return code;
         }
 
+        // The version byte of the first MGFX header in a file: a .mgfxo starts with one,
+        // and an .xnb carries one after its type-reader list.
+        private static int MgfxVersion(byte[] file)
+        {
+            for (var i = 0; i + VersionOffset < file.Length; i++)
+            {
+                if (file[i] == 'M' && file[i + 1] == 'G' && file[i + 2] == 'F' && file[i + 3] == 'X')
+                    return file[i + VersionOffset];
+            }
+            throw new InvalidDataException("The file has no MGFX header.");
+        }
+
         [Test]
         public void StockEffectLoads()
         {
-            // Until Phase 1 regenerates them, built-in effects are v10 where they're checked
-            // in (DirectX 11, OpenGL), v11 in the GL4 build's generated headers, and v100
-            // where the native build last compiled them (Vulkan, DirectX 12).
-            var version = EffectResource.BasicEffect.Bytecode[VersionOffset];
-            Assert.That(version, Is.EqualTo(10).Or.EqualTo(11).Or.EqualTo(100));
+            // Phase 1 regenerated every built-in effect, checked in or generated, as v100.
+            Assert.That(EffectResource.BasicEffect.Bytecode[VersionOffset], Is.EqualTo(100));
             Assert.DoesNotThrow(() => new Effect(gd, EffectResource.BasicEffect.Bytecode).Dispose());
+        }
+
+        [Test]
+        public void LegacyEffectsLoad()
+        {
+            // Frozen v10 and v11 effects for this platform, built before the fork moved to v100.
+            var files = Directory.GetFiles(Paths.LegacyEffect());
+            Assert.That(files, Is.Not.Empty);
+
+            foreach (var file in files)
+            {
+                var bytes = File.ReadAllBytes(file);
+                Assert.That(MgfxVersion(bytes), Is.EqualTo(10).Or.EqualTo(11), file);
+
+                if (Path.GetExtension(file) == ".xnb")
+                {
+                    var effect = content.Load<Effect>(Path.ChangeExtension(file, null));
+                    Assert.That(effect.CurrentTechnique.Passes, Is.Not.Empty, file);
+                    effect.CurrentTechnique.Passes[0].Apply();
+                }
+                else
+                {
+                    using var effect = new Effect(gd, bytes);
+                    Assert.That(effect.CurrentTechnique.Passes, Is.Not.Empty, file);
+                    effect.CurrentTechnique.Passes[0].Apply();
+                }
+            }
         }
 
         [TestCase(12)]

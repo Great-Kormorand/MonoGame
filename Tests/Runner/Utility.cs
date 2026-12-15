@@ -348,6 +348,17 @@ namespace MonoGame.Tests {
 
 		public static string CompiledEffect (params string [] pathParts)
 		{
+		    return Combine(EffectFolder, Combine(CompiledEffectFolder(), pathParts));
+		}
+
+		// Frozen copies of effects in older MGFX versions, kept per platform folder.
+		public static string LegacyEffect (params string [] pathParts)
+		{
+		    return Combine(EffectFolder, "Legacy", Combine(CompiledEffectFolder(), pathParts));
+		}
+
+		private static string CompiledEffectFolder ()
+		{
 		    string type;
 #if XNA
             type = "XNA";
@@ -364,9 +375,7 @@ namespace MonoGame.Tests {
 #else
             throw new Exception("Make sure the effect path is set up correctly for this platform!");
 #endif
-			var path = Combine(type, pathParts);
-		    return Combine(EffectFolder, path);
-
+		    return type;
 		}
 
 		public static string Model (params string [] pathParts)

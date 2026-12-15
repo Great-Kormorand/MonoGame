@@ -67,6 +67,12 @@
 /processorParam:DebugMode=Auto
 /build:RainbowH.fx
 
+#begin Instancing.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/build:Instancing.fx
+
 #begin VertexInterpolationTest.fx
 /importer:EffectImporter
 /processor:EffectProcessor
